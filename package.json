@@ -1,0 +1,10 @@
+{
+  "name": "furniture-rental",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "setup": "npm --prefix backend install && npm --prefix landing-page install",
+    "start": "npm --prefix landing-page run build && npm --prefix backend start",
+    "test": "npm --prefix backend test"
+  }
+}
