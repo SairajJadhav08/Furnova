@@ -42,4 +42,4 @@ Invoke-RestMethod http://localhost:4000/api/admin/orders -Headers @{ "x-admin-ke
 
 ## Not included
 
-Login, ID checks, payments and an admin screen. On your own computer the server accepts connections only from that computer unless `HOST` is set. On Railway it accepts them from the internet, over HTTPS. Add login and do a privacy review before taking real customers, because requests hold names, phone numbers and addresses.
+Login, ID checks, payments and an admin screen. On your own computer the server accepts connections only from that computer unless `HOST` is set. On Render it accepts them from the internet, over HTTPS. Add login and do a privacy review before taking real customers, because requests hold names, phone numbers and addresses.

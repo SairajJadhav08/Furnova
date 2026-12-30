@@ -21,24 +21,32 @@ Then open http://localhost:4000. One server runs both the website and the API. P
 
 ## Put it online
 
-The backend goes on Railway and the website on Vercel. Both deploy from this repository, and again after every push. Do the backend first, because the website needs its address.
+The backend goes on Render and the website on Vercel. Both deploy from this repository, and again after every push that changes them. Do the backend first, because the website needs its address.
 
-**1. Backend on Railway**
+**1. Backend on Render**
 
-1. Create a project from this GitHub repository.
-2. In the service's Settings, set the root directory to `/backend`.
-3. Attach a volume to the service with the mount path `/data`. The database is saved there. Without it, saved requests are lost on every deploy.
-4. In Variables, add `ADMIN_KEY` with a long random value.
-5. In Settings, under Networking, generate a domain. Open `https://<that domain>/api/health`. It should show `{"ok":true}`.
+1. Create a Web Service from this GitHub repository, with these settings:
+
+   | Setting | Value |
+   | --- | --- |
+   | Branch | `main` |
+   | Root Directory | `backend` |
+   | Build Command | `npm ci` |
+   | Start Command | `npm start` |
+   | Health Check Path | `/api/health` |
+
+2. Add the environment variable `ADMIN_KEY` with a long random value.
+3. To keep saved requests, choose a paid instance, add a disk with the mount path `/var/data`, and add the environment variable `DB_FILE` with the value `/var/data/rental.db`. The free instance has no disk: requests are deleted on every deploy or restart, and whenever the service goes to sleep after 15 minutes without visitors. Use it only for a demo.
+4. Deploy, then open `https://<your service>.onrender.com/api/health`. It should show `{"ok":true}`.
 
 **2. Website on Vercel**
 
 1. Import the same repository and set the root directory to `landing-page`.
-2. Add the environment variable `VITE_API_URL` with the Railway address, for example `https://example.up.railway.app`.
+2. Add the environment variable `VITE_API_URL` with the Render address, for example `https://example.onrender.com`.
 3. Deploy. The page says "The shop couldn't load" until the next step is done.
 
 **3. Let the website call the backend**
 
-In Railway, add the variable `SITE_ORIGIN` with the website's address, for example `https://example.vercel.app`. Separate several addresses with commas. Vercel preview links have their own addresses, so they don't work unless you add them too.
+In Render, add the environment variable `SITE_ORIGIN` with the website's address, for example `https://example.vercel.app`. Separate several addresses with commas. Vercel preview links have their own addresses, so they don't work unless you add them too.
 
 If you change `VITE_API_URL` later, redeploy the website. It is read only when the site is built.

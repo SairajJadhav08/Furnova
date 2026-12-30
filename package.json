@@ -2,6 +2,9 @@
   "name": "furniture-rental",
   "private": true,
   "version": "1.0.0",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "setup": "npm --prefix backend install && npm --prefix landing-page install",
     "start": "npm --prefix landing-page run build && npm --prefix backend start",

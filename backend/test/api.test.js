@@ -147,13 +147,13 @@ test('behind a proxy each visitor has their own limit', async () => {
     await new Promise((r) => s.once('listening', r))
     const out = []
     for (const ip of ['203.0.113.1', '203.0.113.2', '203.0.113.1']) {
-      const res = await fetch(`http://127.0.0.1:${s.address().port}/api/orders/find`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Real-IP': ip, 'X-Forwarded-For': ip }, body: '{}' })
+      const res = await fetch(`http://127.0.0.1:${s.address().port}/api/orders/find`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': ip, 'X-Forwarded-For': ip }, body: '{}' })
       out.push(res.status)
     }
     s.close()
     return out
   }
-  assert.deepEqual(await statuses({ ipHeader: 'x-real-ip' }), [404, 404, 429])
+  assert.deepEqual(await statuses({ ipHeader: 'cf-connecting-ip' }), [404, 404, 429])
   assert.deepEqual(await statuses({}), [404, 429, 429]) // the header is ignored unless it is switched on
 })
 
