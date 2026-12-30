@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import '@fontsource-variable/anek-latin'
 import './styles.css'
-import { loadCatalogue } from './data.js'
+import { loadCatalogue, loadSession } from './data.js'
 import { StoreProvider } from './store.jsx'
 import App from './App.jsx'
 
@@ -22,11 +22,11 @@ function Offline({ message }) {
 
 async function start() {
   try {
-    await loadCatalogue()
+    const [session] = await Promise.all([loadSession(), loadCatalogue()])
     root.render(
       <StrictMode>
         <BrowserRouter>
-          <StoreProvider><App /></StoreProvider>
+          <StoreProvider session={session}><App /></StoreProvider>
         </BrowserRouter>
       </StrictMode>,
     )

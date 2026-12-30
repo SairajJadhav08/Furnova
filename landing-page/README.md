@@ -13,14 +13,17 @@ To run the whole project, see the README in the folder above. To work on the des
 | 3D planner | `/plan` |
 | Help pages | `/how-it-works`, `/condition`, `/rules`, `/questions` |
 | Wishlist, cart, checkout | `/wishlist`, `/cart`, `/checkout` |
-| Find or cancel a request | `/requests` |
+| Sign in or sign up with a mobile number | `/login` |
+| Rentals, bills, help, profile | `/account`, `/account/bills`, `/account/help`, `/account/profile` |
+| Team page | `/admin` |
 | Waitlist | `/waitlist` |
 
 | To change | Edit |
 | --- | --- |
-| Products, prices, bundles, offers, areas | `../backend/seed.js` |
+| Rent, stock and condition | The team page |
+| Products, bundles, offers, areas | `../backend/seed.js` |
 | Name, rules, steps, questions | `src/data.js` |
-| Navbar and location panel | `src/Header.jsx` |
+| Navbar, location panel and account menu | `src/Header.jsx` |
 | Pages | `src/pages/` |
 | Colours and layout | `src/styles.css` |
 | Photos | `public/photos/` (sources in `CREDITS.md`) |

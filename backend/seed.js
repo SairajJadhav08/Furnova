@@ -1,5 +1,6 @@
 // Sample catalogue. It fills the database the first time the server starts.
-// After changing this file, delete data/rental.db and restart to load the new values.
+// Rent, stock and condition can be changed later on the team page. For anything else here, delete the data folder
+// and restart to load the new values. That also deletes every account and rental.
 
 export const GST_RATE = 0.18
 
@@ -10,6 +11,8 @@ export const TERMS = [
   { months: 18, factor: 0.92 },
   { months: 24, factor: 0.85 },
 ]
+
+export const GRADES = ['New', 'Like new', 'Gently used']
 
 export const CATEGORIES = [
   { id: 'sofas', label: 'Sofas', photo: 'sofa' },
@@ -94,3 +97,8 @@ export const SLOTS = ['9 am to 12 pm', '12 pm to 3 pm', '3 pm to 6 pm']
 export const CREWS_PER_SLOT = 3
 export const FIRST_DELIVERY_IN_DAYS = 3
 export const DELIVERY_DAYS_SHOWN = 14
+
+// The promises on the "Our rules" page
+export const REPAIR_HOURS = 48
+export const LATE_DELIVERY_CREDIT = 500 // for each day
+export const FREE_MOVES_A_YEAR = 1

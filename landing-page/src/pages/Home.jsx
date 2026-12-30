@@ -4,7 +4,6 @@ import { AREAS, BRAND, BUNDLES, CATEGORIES, OFFERS, PRODUCTS, STEPS, inr, produc
 import { useStore } from '../store.jsx'
 import { Icon, Rail, photo, useTitle } from '../ui.jsx'
 
-const WALL = ['black-bed', 'rust-sofa', 'yellow-chair', 'sofa', 'oak-dining', 'bed', 'dining-chair', 'mustard-chair', 'walnut-desk', 'washer', 'leather-sofa', 'fridge']
 const SMALL = [
   { to: '/products?q=fridge', label: 'Fridges', photo: 'fridge' },
   { to: '/products?q=washing', label: 'Washing machines', photo: 'washer' },
@@ -30,15 +29,15 @@ function Hero() {
   const start = useRef(null)
   const small = BUNDLES[0]
   const slides = [
-    <div className="slide slide-wall" key="wall">
+    <div className="slide" key="home">
       <div className="slide-text">
         <h1>Furnish your flat by the month</h1>
         <p>{small.name}: bed, desk and fridge from</p>
         <p className="slide-price">{inr(sumRent(small.items, 24))}/month</p>
         <Link className="btn" to="/products">Rent now</Link>
-        <ul><li>Free delivery</li><li>Full bill before you pay</li></ul>
+        <ul><li><Icon name="truck" size={20} />Free delivery</li><li><Icon name="check" size={20} />Full bill before you pay</li></ul>
       </div>
-      <div className="wall" aria-hidden="true">{WALL.map((w) => <img key={w} src={photo(w)} alt="" />)}</div>
+      <img src={photo('hero-living')} alt="Living room with a corner sofa, a cane armchair and a round wooden table" fetchPriority="high" />
     </div>,
     <div className="slide slide-photo" key="photo">
       <div className="slide-text">

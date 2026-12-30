@@ -1,22 +1,23 @@
-import { join } from 'node:path'
 import { createApp } from './app.js'
+import { readConfig } from './config.js'
 import { openDb } from './db.js'
+import { createSms } from './sms.js'
 
-const here = import.meta.dirname
-const port = Number(process.env.PORT) || 4000
-const onRender = Boolean(process.env.RENDER)
-if (onRender && !process.env.DB_FILE) console.warn('WARNING: DB_FILE is not set to a file on a persistent disk. Saved requests will be lost on the next deploy or restart.')
+const config = readConfig()
+const { onRender, port, gateway } = config
+if (onRender && !process.env.DB_FILE) console.warn('WARNING: DB_FILE is not set to a file on a persistent disk. Accounts and rentals will be lost on the next deploy or restart.')
+if (!gateway.user || !gateway.password) {
+  console.warn(onRender ? 'WARNING: The SMS_GATEWAY settings are missing, so nobody can sign in.' : 'Sign-in codes will be printed here. To text them from your own phone, see the README.')
+}
+if (!config.adminPhones.length) console.log('Nobody can open the team page. To choose who can, set ADMIN_PHONES.')
 
-const host = process.env.HOST || (onRender ? '0.0.0.0' : '127.0.0.1') // 127.0.0.1 means this computer only
-const db = openDb(process.env.DB_FILE || join(here, 'data', 'rental.db'))
-const app = createApp(db, {
-  adminKey: process.env.ADMIN_KEY,
-  siteDir: join(here, '..', 'landing-page', 'dist'),
-  siteOrigins: (process.env.SITE_ORIGIN || '').split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean),
-  ipHeader: onRender ? 'cf-connecting-ip' : '', // set by Cloudflare, which is in front of Render; anywhere else a visitor could fake it
-})
+const db = openDb(config.dbFile)
+const { app, daily } = createApp(db, { config, sms: createSms(config) })
+const runDaily = () => { try { daily() } catch (error) { console.error('Daily work failed:', error) } }
+runDaily()
+setInterval(runDaily, 60 * 60 * 1000).unref()
 
-const server = app.listen(port, host, (error) => {
+const server = app.listen(port, config.host, (error) => {
   if (error) {
     console.error(error.code === 'EADDRINUSE' ? `Port ${port} is already in use. Is the site already running?` : error)
     process.exit(1)

@@ -1,45 +1,39 @@
 # Backend
 
-Express with SQLite, which is built into Node 24. There is no separate database to install. Data is saved in `data/rental.db`.
+Express with SQLite, which is built into Node 24. There is no separate database to install. Data is saved in `data/rental.db`. Settings are listed in `.env.example`.
 
-| Address | What it does |
+| Folder or file | What it holds |
 | --- | --- |
-| `GET /api/catalogue` | Products, bundles, offers, areas and terms |
-| `GET /api/products/:id` | One product |
-| `GET /api/areas/:pin` | Checks whether we deliver to a PIN code |
-| `GET /api/delivery-slots` | Open delivery dates and time slots |
-| `POST /api/quote` | Works out the bill, with an offer code if given |
-| `POST /api/orders` | Saves a rental request |
-| `POST /api/orders/find` | Finds a request by number and mobile number |
-| `POST /api/orders/cancel` | Cancels a request and returns the stock |
-| `POST /api/waitlist` | Saves an email and PIN code |
-| `GET /api/admin/orders`, `GET /api/admin/waitlist` | Lists for the team, with the admin key |
+| `routes/` | The addresses, grouped by who uses them: shop, auth, account, admin |
+| `services/` | The rules: accounts, catalogue, orders, billing, returns, support |
+| `db.js` | The tables. To change them, add a step at the end of `MIGRATIONS` |
+| `sms.js` | Sends the codes. Change this file to use another SMS company |
+| `seed.js` | The sample catalogue and the numbers behind the rules |
+
+## Signing in
+
+1. `POST /api/auth/code` texts a 6-digit code to a mobile number.
+2. `POST /api/auth/verify` checks it and returns a session token. A new number gets an account.
+3. A new customer adds a name and email with `PATCH /api/me`. Orders are refused until then.
+
+A code works once, for 5 minutes, with 5 tries. A number can ask for one every 30 seconds and 5 an hour. Codes and tokens are stored only as hashes. The browser sends the token in the `Authorization` header, because browsers block cookies between a Vercel and a Render address.
+
+## How an order moves
+
+`Requested` (ID check) > `To pay` > `Confirmed` > `Delivered` > `Active` > `Closed`. It can also end as `Cancelled`, or as `Expired` when it isn't paid by the day before delivery.
 
 ## Rules it follows
 
 - Prices are always worked out on the server.
-- The last unit of a product can go to only one customer.
-- Sending the same form twice makes one request.
-- A time slot closes when all its crews are booked.
+- The last unit of a product can go to only one customer, and a time slot closes when all its crews are booked.
+- Sending the same form twice makes one order. Paying a bill twice pays it once.
+- No money is asked for before the ID check. Rent starts only on pieces accepted at the door.
+- Rent is billed a month ahead and stops on the booked pickup date, even if the crew is late.
+- A refund settles unpaid bills on the same order first.
+- Late deliveries and slow appliance repairs earn credit, which pays the next bill.
 
-## Change the products or prices
+## Before real customers
 
-Edit `seed.js`, stop the server, delete the `data` folder and start again. This also deletes saved requests and waitlist entries.
-
-## See saved requests
-
-Start the server with a key of your choice, in PowerShell:
-
-```
-$env:ADMIN_KEY = "choose-a-long-key"; npm start
-```
-
-Then, in a second window:
-
-```
-Invoke-RestMethod http://localhost:4000/api/admin/orders -Headers @{ "x-admin-key" = "choose-a-long-key" }
-```
-
-## Not included
-
-Login, ID checks, payments and an admin screen. On your own computer the server accepts connections only from that computer unless `HOST` is set. On Render it accepts them from the internet, over HTTPS. Add login and do a privacy review before taking real customers, because requests hold names, phone numbers and addresses.
+- **Payments are tests.** No money moves. Connect a payment company in `pay()` in `services/billing.js`.
+- **ID checks are done by hand** on the team page. Only the type and last 4 characters are stored.
+- Do a privacy review, because the database holds names, phone numbers and addresses.

@@ -49,6 +49,29 @@ function PlacePanel({ panel }) {
 
 const HELP_PATHS = HELP.map((h) => h.to)
 
+function AccountMenu() {
+  const { user, signOut } = useStore()
+  const menu = useRef(null)
+  if (!user) return <Link className="btn sign-in" to="/login">Sign in</Link>
+  const close = () => menu.current.hidePopover()
+  return (
+    <>
+      <button type="button" className="icon-btn" popoverTarget="account-menu" aria-label="Your account"><Icon name="user" /></button>
+      <div ref={menu} id="account-menu" popover="auto" className="account-menu">
+        <p><b>{user.name || 'Hello'}</b><span>+91 {user.phone}</span></p>
+        <nav aria-label="Your account" onClick={close}>
+          <Link to="/account">My rentals</Link>
+          <Link to="/account/bills">Bills</Link>
+          <Link to="/account/help">Help requests</Link>
+          <Link to="/account/profile">Profile</Link>
+          {user.isAdmin && <Link to="/admin">Team page</Link>}
+        </nav>
+        <button type="button" onClick={() => { close(); signOut() }}>Sign out</button>
+      </div>
+    </>
+  )
+}
+
 export function Header() {
   const { pin, area, list, wishlist } = useStore()
   const [q, setQ] = useState('')
@@ -79,7 +102,7 @@ export function Header() {
         <div className="actions">
           <NavLink className="icon-btn" to="/wishlist" aria-label={`Wishlist, ${wishlist.length} items`}><Icon name="heart" />{wishlist.length > 0 && <b>{wishlist.length}</b>}</NavLink>
           <NavLink className="icon-btn" to="/cart" aria-label={`Cart, ${list.length} items`}><Icon name="cart" />{list.length > 0 && <b>{list.length}</b>}</NavLink>
-          <NavLink className="icon-btn" to="/requests" aria-label="My request"><Icon name="user" /></NavLink>
+          <AccountMenu />
         </div>
       </div>
       {shopping && (

@@ -28,8 +28,8 @@ export const RULES = [
   { when: 'Our pickup crew is late', what: 'Rent still stops on the date you booked.' },
   { when: 'You postpone a pickup', what: 'Rent continues until the new date.' },
   { when: 'You move within the city', what: 'One free move a year, including refitting.' },
-  { when: 'Something gets damaged', what: 'Normal wear is free. The rest follows a published price list.' },
-  { when: 'Your term is about to end', what: 'We tell you the new rent 30 days before. It never rises without your consent.' },
+  { when: 'Something gets damaged', what: 'Normal wear is free. For anything else you see the reason and the amount, and can dispute it.' },
+  { when: 'Your term is about to end', what: 'Your account shows the new rent 30 days before. If you do nothing, you carry on month by month at the same rent.' },
   { when: 'You return everything', what: 'Undisputed deposit sent within 24 hours of pickup.' },
 ]
 
@@ -46,12 +46,12 @@ export const FAQS = [
   { group: 'Paying', items: [
     { q: 'Do I have to pay a deposit?', a: 'It depends on your ID and risk check. Low-risk customers pay no deposit. Everyone else pays one month’s rent, refunded after pickup minus any agreed deductions.' },
     { q: 'What is included in the monthly price?', a: 'Rent and GST are shown as separate lines, along with delivery, fitting and any deposit. Nothing new is added later in checkout.' },
-    { q: 'How do I pay each month?', a: 'You can pay by UPI or card, and set up UPI Autopay or a bank mandate for the months that follow.' },
+    { q: 'How do I pay each month?', a: 'You can pay each bill by UPI or card, or switch on autopay in your account for the months that follow.' },
   ] },
   { group: 'Delivery', items: [
     { q: 'Which areas do you deliver to?', a: 'We are starting in selected Bengaluru PIN codes. If yours isn’t covered yet, join the waitlist and we’ll use it to decide where to go next.' },
     { q: 'Is the furniture new?', a: 'Some pieces are new and some have been rented before. Every product shows a condition grade, and you see dated photos of your exact piece before it leaves the warehouse.' },
-    { q: 'What if I don’t like a piece when it arrives?', a: 'If it doesn’t match its condition record, reject it at the door. We replace or refund that item, and the rest of your order continues.' },
+    { q: 'What if I don’t like a piece when it arrives?', a: 'If it doesn’t match its condition record, send it back at the door. We refund that item, and the rest of your order continues.' },
   ] },
   { group: 'During the rental', items: [
     { q: 'Who fixes things when they break?', a: 'We do. If an appliance isn’t fixed within 48 hours, its rent stops until it is repaired or replaced.' },
@@ -59,7 +59,7 @@ export const FAQS = [
   ] },
   { group: 'Returning', items: [
     { q: 'Can I return only one item?', a: 'Yes. Each item has its own term and its own bill, so returning the desk doesn’t change anything for the bed.' },
-    { q: 'What counts as damage?', a: 'Normal wear is free. Anything else is charged from a published price list, after comparing photos from delivery and pickup. You can dispute any line.' },
+    { q: 'What counts as damage?', a: 'Normal wear is free. For anything else, we compare photos from delivery and pickup, and your final bill shows the reason and the amount. You can dispute any bill.' },
     { q: 'When do I get my deposit back?', a: 'We send the undisputed amount within 24 hours of pickup. Your bank may take longer to show it.' },
   ] },
 ]
@@ -78,19 +78,41 @@ export let EARLIEST = ''
 // Empty when one server runs both the website and the API. Set VITE_API_URL when the backend has its own address.
 const API_URL = (import.meta.env.VITE_API_URL ?? '').trim().replace(/\/+$/, '').replace(/^(?!https?:\/\/)(?=.)/, 'https://')
 
-export async function api(path, body) {
+const SESSION = 'rental-session'
+const read = (key) => { try { return localStorage.getItem(key) } catch { return null } }
+let token = read(SESSION)
+export function setToken(value) {
+  token = value
+  try {
+    if (value) localStorage.setItem(SESSION, value)
+    else localStorage.removeItem(SESSION)
+  } catch { /* private mode: signed in for this visit only */ }
+}
+
+async function send(path, body, method = body === undefined ? 'GET' : 'POST') {
+  const file = body instanceof Blob
+  const used = token
   let res
   try {
-    res = await fetch(`${API_URL}/api${path}`, body && {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    res = await fetch(`${API_URL}/api${path}`, {
+      method,
+      headers: { ...(used && { Authorization: `Bearer ${used}` }), ...(body !== undefined && { 'Content-Type': file ? body.type : 'application/json' }) },
+      body: body === undefined || file ? body : JSON.stringify(body),
     })
   } catch {
     throw new Error('We can’t reach the server. Check your connection and try again.')
   }
+  if (res.ok) return res
   const data = await res.json().catch(() => null)
-  if (!res.ok || !data) throw Object.assign(new Error(data?.error ?? 'The server isn’t responding. Try again.'), { status: res.status, fields: data?.fields ?? {} })
-  return data
+  // The session has ended, so the store shows the visitor as signed out.
+  if (res.status === 401 && used && used === token && !path.startsWith('/auth/')) {
+    setToken(null)
+    dispatchEvent(new Event('session-ended'))
+  }
+  throw Object.assign(new Error(data?.error ?? 'The server isn’t responding. Try again.'), { status: res.status, fields: data?.fields ?? {} })
 }
+export const api = async (path, body, method) => (await send(path, body, method)).json()
+export const apiFile = async (path) => (await send(path)).blob()
 
 export async function loadCatalogue() {
   const c = await api('/catalogue')
@@ -105,6 +127,18 @@ export async function loadCatalogue() {
   EARLIEST = c.earliestDelivery
 }
 
+// Who is signed in, with their saved cart. Null for a guest.
+export async function loadSession() {
+  if (!token) return null
+  try {
+    const [user, saved] = await Promise.all([api('/me'), api('/me/saved')])
+    return { user, saved }
+  } catch (error) {
+    if (error.status === 401) return null
+    throw error
+  }
+}
+
 export const productById = (id) => PRODUCTS.find((x) => x.id === id)
 export const rentFor = (id, months) =>
   Math.round(productById(id).rent * TERMS.find((t) => t.months === months).factor)
@@ -114,3 +148,6 @@ export const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN')
 export const day = (iso, long) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', {
   timeZone: 'UTC', day: 'numeric', month: 'short', ...(long && { weekday: 'long', month: 'long' }),
 })
+export const time = (iso) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+export const areaName = (pin) => AREAS.find((a) => a.pin === pin)?.name ?? pin
+export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`

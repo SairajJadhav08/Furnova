@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { AREAS, BRAND, EARLIEST, TERMS, api, day, inr, productById, rentFor, withGst } from './data.js'
 import { useStore } from './store.jsx'
@@ -42,6 +42,8 @@ const PATHS = {
   id: 'M3 6h18v12H3V6Zm5.500 6.200a1.700 1.700 0 1 0 0-3.400 1.700 1.700 0 0 0 0 3.400ZM5.800 15.500c.5-1.300 1.500-2 2.700-2s2.200.7 2.700 2M14 10h4.500M14 13.500h4.500',
   calendar: 'M4 6h16v14H4V6Zm0 4h16M8 3.500V7m8-3.500V7m-7 7.500 2.200 2.200L15.500 13',
   refund: 'M4 9h12a4.500 4.500 0 0 1 0 9H8M4 9l4-4M4 9l4 4',
+  check: 'm5 12.500 4.500 4.500L19 7.500',
+  tool: 'M14.500 6.500a4 4 0 0 1 5-1L17 8l1 2.500 2.500-1.500a4 4 0 0 1-5.500 4.500L8.500 20 5 16.500l6-6.500a4 4 0 0 1 3.500-3.500Z',
   truck: 'M3 6h11v10H3V6Zm11 4h4l3 3v3h-7v-6ZM7 19a1.700 1.700 0 1 0 0-3.400A1.700 1.700 0 0 0 7 19Zm10 0a1.700 1.700 0 1 0 0-3.400 1.700 1.700 0 0 0 0 3.400Z',
 }
 export const Icon = ({ name, size = 24, fill = 'none' }) => (
@@ -69,7 +71,7 @@ export function Footer() {
           <Logo />
           <nav aria-label="Rent"><Link to="/">Home</Link><Link to="/products">Rent furniture</Link><Link to="/bundles">Bundles</Link><Link to="/plan">3D planner</Link></nav>
           <nav aria-label="About renting">{HELP.map((h) => <Link key={h.to} to={h.to}>{h.label}</Link>)}</nav>
-          <nav aria-label="Your account"><Link to="/cart">Cart</Link><Link to="/wishlist">Wishlist</Link><Link to="/requests">My request</Link><Link to="/waitlist">Join the waitlist</Link></nav>
+          <nav aria-label="Your account"><Link to="/cart">Cart</Link><Link to="/wishlist">Wishlist</Link><Link to="/account">My rentals</Link><Link to="/account/help">Get help with a rental</Link><Link to="/waitlist">Join the waitlist</Link></nav>
           <div className="footer-help"><h2>Need help?</h2><Link className="btn" to="/questions">See common questions</Link></div>
         </div>
         <div className="footer-block"><h2>Areas we deliver to</h2><p>{AREAS.map((a) => a.name).join(', ')}</p></div>
@@ -122,6 +124,8 @@ export function TermPicker({ months, setMonths, name, legend = 'Rental term, in 
 }
 
 export function BillLines({ rent, count, discount = 0, coupon }) {
+  const { user } = useStore()
+  const check = user?.idCheck?.status === 'Approved' ? user.idCheck : null
   const monthly = withGst(rent)
   return (
     <>
@@ -133,7 +137,7 @@ export function BillLines({ rent, count, discount = 0, coupon }) {
         {discount > 0 && <div className="first"><dt>First month with {coupon}</dt><dd>{inr(withGst(rent - discount))}</dd></div>}
       </dl>
       <p className="note">
-        {rent ? `Refundable deposit: ₹0 or ${inr(rent)}, decided by your ID check before you pay.` : 'Add an item to see its cost.'}
+        {!rent ? 'Add an item to see its cost.' : check ? `Refundable deposit: ${inr(check.depositNeeded ? rent : 0)}.` : `Refundable deposit: ₹0 or ${inr(rent)}, decided by your ID check before you pay.`}
       </p>
     </>
   )
@@ -218,5 +222,83 @@ export function Waitlist({ as: H = 'h2' }) {
         </form>
       </div>
     </section>
+  )
+}
+
+export function Field({ label, name, error, hint, as: Tag = 'input', ...rest }) {
+  const id = useId()
+  return (
+    <label className="field">{label}
+      <Tag name={name} aria-invalid={Boolean(error)} aria-describedby={error || hint ? id : undefined} {...rest} />
+      {(error || hint) && <span id={id} className={error ? 'result error' : 'note'}>{error || hint}</span>}
+    </label>
+  )
+}
+
+// Runs a form's action, and keeps its busy state and the messages from the server. Put {...bind} on the form.
+export function useSubmit(action) {
+  const [state, setState] = useState({ fields: {} })
+  const submit = async (e) => {
+    e?.preventDefault?.()
+    const form = e?.currentTarget?.tagName === 'FORM' ? e.currentTarget : null
+    setState({ busy: true, fields: {} })
+    try {
+      await action(form ? Object.fromEntries(new FormData(form)) : e)
+      setState({ fields: {} })
+    } catch (err) {
+      setState({ error: err.message, fields: err.fields ?? {} })
+      requestAnimationFrame(() => form?.querySelector('[aria-invalid="true"]')?.focus())
+    }
+  }
+  // A message goes away as soon as its field is changed.
+  const onInput = (e) => {
+    const { name } = e.target
+    setState((s) => (s.error || s.fields[name] ? { ...s, error: undefined, fields: Object.fromEntries(Object.entries(s.fields).filter(([k]) => k !== name)) } : s))
+  }
+  return { ...state, submit, bind: { onSubmit: submit, onInput, noValidate: true } }
+}
+export const Trouble = ({ children }) => children ? <p className="result error" role="alert">{children}</p> : null
+export const phoneDigits = (v) => v.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '')
+
+export function Modal({ title, onClose, children }) {
+  const box = useRef(null)
+  const id = useId()
+  useEffect(() => { if (!box.current.open) box.current.showModal() }, [])
+  return (
+    <dialog ref={box} className="modal" aria-labelledby={id} onClose={onClose} onClick={(e) => e.target === box.current && box.current.close()}>
+      <div className="modal-body">
+        <button type="button" className="icon-btn panel-close" onClick={() => box.current.close()} aria-label="Close"><Icon name="close" /></button>
+        <h2 id={id}>{title}</h2>
+        {children}
+      </div>
+    </dialog>
+  )
+}
+
+// A date and a time slot that still has a free crew. `again` changes when the list should be read again.
+export function SlotFields({ names = ['date', 'slot'], label = 'Date', errors = {}, onDate, again }) {
+  const [days, setDays] = useState([])
+  const [date, setDate] = useState('')
+  const [problem, setProblem] = useState('')
+  const free = (d) => d.slots.some((s) => s.open)
+  useEffect(() => {
+    let live = true
+    api('/delivery-slots').then((all) => {
+      if (!live) return
+      setDays(all)
+      setDate((now) => (all.some((d) => d.date === now && free(d)) ? now : all.find(free)?.date ?? ''))
+    }, (e) => live && setProblem(e.message))
+    return () => { live = false }
+  }, [again])
+  useEffect(() => { if (date) onDate?.(date) }, [date])
+  return (
+    <>
+      <Field label={label} name={names[0]} as="select" value={date} onChange={(e) => setDate(e.target.value)} error={errors[names[0]] || problem}>
+        {days.map((d) => <option key={d.date} value={d.date} disabled={!free(d)}>{day(d.date, true)}{free(d) ? '' : ' (full)'}</option>)}
+      </Field>
+      <Field label="Time slot" name={names[1]} as="select" error={errors[names[1]]} key={date}>
+        {days.find((d) => d.date === date)?.slots.map((s) => <option key={s.name} value={s.name} disabled={!s.open}>{s.name}{s.open ? '' : ' (full)'}</option>)}
+      </Field>
+    </>
   )
 }

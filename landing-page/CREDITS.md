@@ -24,6 +24,7 @@ All photos come from Unsplash and are used under the [Unsplash License](https://
 | grey-sofa.webp | https://images.unsplash.com/photo-1493663284031-b7e3aefcae8e |
 | king-bed.webp | https://images.unsplash.com/photo-1631049307264-da0ec9d70304 |
 | living.webp | https://images.unsplash.com/photo-1616486338812-3dadae4b4ace |
+| hero-living.webp | https://images.unsplash.com/photo-1616486338812-3dadae4b4ace |
 | mustard-chair.webp | https://images.unsplash.com/photo-1550226891-ef816aed4a98 |
 | oak-dining.webp | https://images.unsplash.com/photo-1577140917170-285929fb55b7 |
 | round-dining.webp | https://images.unsplash.com/photo-1533090481720-856c6e3c1fdc |
